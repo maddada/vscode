@@ -81,12 +81,10 @@ task.task(task.define('core-ci-pr', coreCIOutBuildTask));
 
 task.task(task.define('core-ci', task.series(
 	coreCIOutBuildTask,
-	// Then bundle for shipping (bundles also write NLS files to out-build)
-	task.parallel(
-		task.define('esbuild-vscode-min', () => runEsbuildBundle('out-vscode-min', true, true, 'desktop', `${sourceMappingURLBase}/core`)),
-		task.define('esbuild-vscode-reh-min', () => runEsbuildBundle('out-vscode-reh-min', true, true, 'server', `${sourceMappingURLBase}/core`)),
-		task.define('esbuild-vscode-reh-web-min', () => runEsbuildBundle('out-vscode-reh-web-min', true, true, 'server-web', `${sourceMappingURLBase}/core`)),
-	)
+	// Then bundle for shipping (bundles also write NLS files to out-build).
+	// Ghostex: code-server packages only the server-web bundle. Building the desktop and server ones beside it
+	// ran the 16 GB Linux ARM64 runners out of memory.
+	task.define('esbuild-vscode-reh-web-min', () => runEsbuildBundle('out-vscode-reh-web-min', true, true, 'server-web', `${sourceMappingURLBase}/core`)),
 )));
 
 /**
