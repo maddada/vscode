@@ -168,8 +168,10 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
 		this._register(this.workspaceConfiguration.onDidUpdateConfiguration(fromCache => {
 			this.workspaceEditingQueue.queue(async () => {
 				await this.onWorkspaceConfigurationChanged(fromCache);
-				this.workspace.initialized = this.workspaceConfiguration.initialized;
-				this.checkAndMarkWorkspaceComplete(fromCache);
+				if (this.workspace) { // The workspace may not have been created yet.
+					this.workspace.initialized = this.workspaceConfiguration.initialized;
+					this.checkAndMarkWorkspaceComplete(fromCache);
+				}
 			}).catch(onUnexpectedError);
 		}));
 
@@ -741,6 +743,10 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
 
 	private async createMultiFolderWorkspace(workspaceIdentifier: IWorkspaceIdentifier): Promise<Workspace> {
 		await this.workspaceConfiguration.initialize({ id: workspaceIdentifier.id, configPath: workspaceIdentifier.configPath }, this.isWorkspaceTrusted);
+		return this.workspaceFromConfiguration(workspaceIdentifier);
+	}
+
+	private workspaceFromConfiguration(workspaceIdentifier: IWorkspaceIdentifier): Workspace {
 		const workspaceConfigPath = workspaceIdentifier.configPath;
 		const workspaceFolders = toWorkspaceFolders(this.workspaceConfiguration.getFolders(), workspaceConfigPath, this.uriIdentityService.extUri);
 		const workspaceId = workspaceIdentifier.id;
@@ -791,6 +797,10 @@ export class WorkspaceService extends Disposable implements IWorkbenchConfigurat
 			previousWorkspace = new Workspace(this.workspace.id, previousFolders, this.workspace.transient, this.workspace.configuration, uri => this.uriIdentityService.extUri.ignorePathCasing(uri), this.workspace.name, previousUri);
 			this.workspace.update(workspace);
 		} else {
+			// The live configuration may have replaced the cache after this workspace was created.
+			if (!workspace.initialized && workspace.configuration && this.workspaceConfiguration.initialized) {
+				workspace = this.workspaceFromConfiguration({ id: workspace.id, configPath: workspace.configuration });
+			}
 			this.workspace = workspace;
 		}
 
